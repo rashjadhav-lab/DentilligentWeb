@@ -19,21 +19,18 @@ Source: owner ran `db/assessment/readonly_checks.sql` on production (MySQL 8.4.8
 
 ## Recommended portal DB user (run by owner, once)
 
-Column-level grants: the portal can never read `Password`, and can only write `IsActive`.
+Column-level grants: the portal can never read `Password` and can never write to ClientDetails.
 
 ```sql
 CREATE USER 'portal_app'@'%' IDENTIFIED BY '<strong-password>';
 GRANT SELECT (ClientID, Name, Phone, Address, EmailAddress, IsAdmin, IsActive, StateCode,
               City, ScannerID, OtherPhone, LoginTypesID, Area, IsContinue)
       ON odscadcam.ClientDetails TO 'portal_app'@'%';
-GRANT UPDATE (IsActive) ON odscadcam.ClientDetails TO 'portal_app'@'%';
 -- portal-owned tables (created by migrations in M3):
 GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX
-      ON odscadcam.ClientLoginOTP TO 'portal_app'@'%';
+      ON odscadcam.ClientOTP TO 'portal_app'@'%';
 GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX
       ON odscadcam.ClientSession TO 'portal_app'@'%';
-GRANT SELECT, INSERT, CREATE, ALTER, INDEX
-      ON odscadcam.AdminAuditLog TO 'portal_app'@'%';
 GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER
       ON odscadcam.__EFMigrationsHistory TO 'portal_app'@'%';
 ```
