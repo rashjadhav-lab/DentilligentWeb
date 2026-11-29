@@ -147,6 +147,18 @@ public class OtpServiceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Future_dated_codes_do_not_lock_the_mailbox()
+    {
+        var future = new FakeTimeProvider(_clock.GetUtcNow().AddYears(1));
+        for (var i = 0; i < 5; i++)
+        {
+            await new OtpService(DbContextFactory.Create(), Options, future).IssueAsync(_email, 1001, null);
+            future.Advance(TimeSpan.FromSeconds(61));
+        }
+        Assert.Equal(OtpIssueStatus.Issued, (await Svc().IssueAsync(_email, 1001, null)).Status);
+    }
+
+    [Fact]
     public async Task Limits_are_per_mailbox()
     {
         await Svc().IssueAsync(_email, 1001, null);

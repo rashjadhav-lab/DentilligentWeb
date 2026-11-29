@@ -30,6 +30,9 @@ public static class MigratedDatabase
                     await cmd.ExecuteNonQueryAsync();
                 }
             }
+            // Fresh OTP/session state for every test run (LOCAL replica only).
+            await using (var clean = new MySqlCommand("DELETE FROM ClientOTP; DELETE FROM ClientSession;", conn))
+                await clean.ExecuteNonQueryAsync();
             _done = true;
         }
         finally { Gate.Release(); }

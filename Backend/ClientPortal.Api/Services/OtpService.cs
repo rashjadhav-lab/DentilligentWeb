@@ -39,7 +39,8 @@ public sealed class OtpService(ApplicationDbContext db, OtpOptions options, Time
         var windowStart = now - options.IssueWindow;
 
         var recent = await db.ClientOtps.AsNoTracking()
-            .Where(o => o.EmailHash == emailHash && o.CreatedAt > windowStart)
+            // Upper bound: ignore future-dated rows (e.g. after a server clock correction) so they cannot lock a mailbox.
+            .Where(o => o.EmailHash == emailHash && o.CreatedAt > windowStart && o.CreatedAt <= now)
             .OrderByDescending(o => o.CreatedAt)
             .Select(o => o.CreatedAt)
             .ToListAsync(ct);

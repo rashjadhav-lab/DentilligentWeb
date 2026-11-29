@@ -3,7 +3,7 @@
 Client login portal: Angular frontend, ASP.NET Core (.NET 10) API, existing MySQL database.
 Email OTP login, JWT in HttpOnly cookies, client and admin areas.
 
-Status: **M3 complete** (ClientOTP + ClientSession tables, OTP service, email service). Login APIs come in M4.
+Status: **M4 complete** (login APIs: send, resend, verify, account picker, rate limits). Session cookie + JWT come in M5.
 See `docs/M0-ASSESSMENT.md` and `docs/DECISIONS.md`.
 
 ## Layout
@@ -50,3 +50,15 @@ Automated tests apply this exact file to the local replica.
 | `memory` | Automated tests only. |
 
 OTP codes and full email addresses are never written to logs.
+
+## Login API (M4)
+| Endpoint | Body | Notes |
+|---|---|---|
+| `POST /api/auth/send-otp` | `{ emailAddress }` | Same 200 response for registered and unknown emails. |
+| `POST /api/auth/resend-otp` | `{ otpRequestId }` | 60 s cooldown, max 5 codes / 15 min per mailbox. |
+| `POST /api/auth/verify-otp` | `{ otpRequestId, otp }` | Returns `client`, or `requiresAccountSelection` + `accounts` + `selectionToken` when the email is shared. |
+| `POST /api/auth/select-account` | `{ selectionToken, clientId }` | Only ClientIDs inside the signed 5-minute token are accepted. |
+
+Errors are ProblemDetails with a `code`: `OTP_INVALID`, `OTP_EXPIRED`, `OTP_LOCKED`, `OTP_THROTTLED`, `RATE_LIMITED`, `SELECTION_INVALID`.
+Per-IP limits: `RATE_LIMIT_OTP_ISSUE_PER_HOUR` (20), `RATE_LIMIT_OTP_VERIFY_PER_15MIN` (30).
+Set `DATA_PROTECTION_KEYS_DIR` in production so signing keys survive restarts.

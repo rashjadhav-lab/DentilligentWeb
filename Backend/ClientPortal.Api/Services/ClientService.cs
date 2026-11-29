@@ -13,6 +13,9 @@ public interface IClientService
     /// EmailAddress is not unique in production, so callers must handle 0, 1 or many results.
     /// </summary>
     Task<IReadOnlyList<Client>> FindByEmailAsync(string email, CancellationToken ct = default);
+
+    /// <summary>Accounts whose normalised email has the given SHA-256 hash.</summary>
+    Task<IReadOnlyList<Client>> FindByEmailHashAsync(byte[] emailHash, CancellationToken ct = default);
 }
 
 public sealed class ClientService(ApplicationDbContext db) : IClientService
@@ -31,6 +34,18 @@ public sealed class ClientService(ApplicationDbContext db) : IClientService
             .Where(c => c.EmailAddress.Trim().ToLower() == normalised)
             .OrderBy(c => c.ClientID)
             .ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<Client>> FindByEmailHashAsync(byte[] emailHash, CancellationToken ct = default)
+    {
+        // The OTP table stores only SHA-256(normalised email). Recompute it in MySQL to find the accounts
+        // again after verification, without the portal ever storing the address. Parameterised.
+        var hex = Convert.ToHexString(emailHash).ToLowerInvariant();
+        var ids = await db.Database
+            .SqlQuery<int>($"SELECT ClientID AS Value FROM ClientDetails WHERE TRIM(EmailAddress) <> '' AND SHA2(LOWER(TRIM(EmailAddress)), 256) = {hex}")
+            .ToListAsync(ct);
+        if (ids.Count == 0) return [];
+        return await db.Clients.AsNoTracking().Where(c => ids.Contains(c.ClientID)).OrderBy(c => c.ClientID).ToListAsync(ct);
     }
 
     public static string NormaliseEmail(string? email) => (email ?? "").Trim().ToLowerInvariant();

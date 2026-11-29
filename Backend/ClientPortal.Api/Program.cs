@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.DataProtection;
 using ClientPortal.Api.Configuration;
 using ClientPortal.Api.Data;
 using ClientPortal.Api.Health;
@@ -11,7 +12,8 @@ using Serilog.Formatting.Compact;
 
 DotEnv.LoadIfPresent(Path.Combine(Directory.GetCurrentDirectory(), ".env"));
 
-Log.Logger = new LoggerConfiguration().WriteTo.Console(new RenderedCompactJsonFormatter()).CreateBootstrapLogger();
+// Startup logger (fatal errors before the host is built). The host gets its own logger below.
+Log.Logger = new LoggerConfiguration().WriteTo.Console(new RenderedCompactJsonFormatter()).CreateLogger();
 
 try
 {
@@ -23,7 +25,7 @@ try
         .MinimumLevel.Override("Microsoft.AspNetCore", Serilog.Events.LogEventLevel.Warning)
         .MinimumLevel.Override("Microsoft.EntityFrameworkCore", Serilog.Events.LogEventLevel.Warning)
         .Enrich.FromLogContext()
-        .WriteTo.Console(new RenderedCompactJsonFormatter()));
+        .WriteTo.Console(new RenderedCompactJsonFormatter()), preserveStaticLogger: true);
 
     // ---- Database ----
     var dbOptions = DatabaseOptions.FromConfiguration(builder.Configuration);
@@ -36,6 +38,19 @@ try
     builder.Services.AddScoped<IClientService, ClientService>();
     builder.Services.AddSingleton(OtpOptions.FromConfiguration(builder.Configuration));
     builder.Services.AddScoped<IOtpService, OtpService>();
+    builder.Services.AddScoped<IAuthService, AuthService>();
+    builder.Services.AddMemoryCache();
+    builder.Services.AddSingleton<OtpThrottle>();
+    builder.Services.AddSingleton<AccountSelectionProtector>();
+    builder.Services.AddSingleton<EmailQueue>();
+    builder.Services.AddHostedService<EmailDispatcher>();
+    builder.Services.AddHostedService<OtpCleanupService>();
+
+    // Keys sign account-selection tokens (and auth cookies from M5). Persist them so restarts don't log everyone out.
+    var dataProtection = builder.Services.AddDataProtection().SetApplicationName("DentilligentClientPortal");
+    var keysDir = builder.Configuration["DATA_PROTECTION_KEYS_DIR"];
+    if (!string.IsNullOrWhiteSpace(keysDir))
+        dataProtection.PersistKeysToFileSystem(new DirectoryInfo(keysDir));
 
     // ---- Email ----
     var emailOptions = EmailOptions.FromConfiguration(builder.Configuration, builder.Environment);
@@ -62,6 +77,7 @@ try
     builder.Services.AddProblemDetails();
     builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
     builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database", tags: ["ready"]);
+    builder.Services.AddPortalRateLimiting(builder.Configuration);
 
     var corsOrigins = (builder.Configuration["CORS_ALLOWED_ORIGINS"] ?? "")
         .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
@@ -88,6 +104,7 @@ try
     if (!app.Environment.IsDevelopment()) app.UseHsts();
     app.UseSerilogRequestLogging();
     app.UseCors();
+    app.UseRateLimiter();
 
     app.MapControllers();
     app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
