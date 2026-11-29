@@ -14,3 +14,4 @@
 | 2026-11-29 | OTP table named **`ClientOTP`** (new). Existing `OtpDetail` and `whatsapp_log` are never read or written. | Owner |
 | 2026-11-29 | No extra checks on IsAdmin count or IsContinue. Login requires only: phone match + IsActive = 1. | Owner |
 | 2026-11-29 | Phone match normalisation: digits only, last 10 digits compared (handles stored `91XXXXXXXXXX` vs `XXXXXXXXXX`). Multiple active matches → account picker after OTP. | Default, pending phone data check |
+| 2026-11-29 | **IsActive check removed.** Login requires only a matching mobile number (last 10 digits of `Phone`) + correct OTP. Inactive clients (239 in production) can log in. Supersedes the IsActive rows above. | Owner |
