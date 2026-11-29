@@ -32,7 +32,30 @@ try
         .UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking));
 
     // ---- Application services ----
+    builder.Services.AddSingleton(TimeProvider.System);
     builder.Services.AddScoped<IClientService, ClientService>();
+    builder.Services.AddSingleton(OtpOptions.FromConfiguration(builder.Configuration));
+    builder.Services.AddScoped<IOtpService, OtpService>();
+
+    // ---- Email ----
+    var emailOptions = EmailOptions.FromConfiguration(builder.Configuration, builder.Environment);
+    builder.Services.AddSingleton(emailOptions);
+    switch (emailOptions.Provider)
+    {
+        case EmailProvider.Brevo:
+            builder.Services.AddHttpClient<IEmailSender, BrevoEmailSender>(c =>
+            {
+                c.BaseAddress = new Uri(emailOptions.BrevoBaseUrl);
+                c.Timeout = TimeSpan.FromSeconds(15);
+            });
+            break;
+        case EmailProvider.File:
+            builder.Services.AddSingleton<IEmailSender, FileEmailSender>();
+            break;
+        case EmailProvider.Memory:
+            builder.Services.AddSingleton<IEmailSender, InMemoryEmailSender>();
+            break;
+    }
 
     // ---- Web ----
     builder.Services.AddControllers();

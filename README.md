@@ -3,7 +3,7 @@
 Client login portal: Angular frontend, ASP.NET Core (.NET 10) API, existing MySQL database.
 Email OTP login, JWT in HttpOnly cookies, client and admin areas.
 
-Status: **M2 complete** (API skeleton, MySQL connection, read-only ClientDetails mapping, health checks, logging, error handling).
+Status: **M3 complete** (ClientOTP + ClientSession tables, OTP service, email service). Login APIs come in M4.
 See `docs/M0-ASSESSMENT.md` and `docs/DECISIONS.md`.
 
 ## Layout
@@ -36,3 +36,17 @@ dotnet run --project Backend/ClientPortal.Api --no-launch-profile --urls http://
 curl http://127.0.0.1:5080/health/ready    # "Healthy" when MySQL is reachable
 ```
 Health endpoints: `/health/live` (process up), `/health/ready` (database reachable).
+
+## Database migration (new tables only)
+`db/migrations/001_AddClientOtpAndSession.sql` creates `ClientOTP`, `ClientSession` and `__EFMigrationsHistory`.
+It never touches `ClientDetails`. Review it, then run it once on production (e.g. phpMyAdmin or `mysql < file`).
+Automated tests apply this exact file to the local replica.
+
+## Email
+| `EMAIL_PROVIDER` | Use |
+|---|---|
+| `brevo` | Production (required). Needs `BREVO_API_KEY`, `EMAIL_FROM_ADDRESS`. Free plan: 300/day. |
+| `file` | Local development. Writes `.eml` files to `./dev-mail` (git-ignored). |
+| `memory` | Automated tests only. |
+
+OTP codes and full email addresses are never written to logs.

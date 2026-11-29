@@ -7,8 +7,12 @@ namespace ClientPortal.Tests.Database;
 /// The expected list is the production DDL supplied by the business. If any migration
 /// or code change alters the table, these tests fail.
 /// </summary>
-public class ClientDetailsSchemaTests
+public class ClientDetailsSchemaTests : IAsyncLifetime
 {
+    // Run AFTER the portal migration so these tests prove the migration left ClientDetails untouched.
+    public Task InitializeAsync() => ClientPortal.Tests.Infrastructure.MigratedDatabase.EnsureAsync();
+    public Task DisposeAsync() => Task.CompletedTask;
+
     // (column, COLUMN_TYPE, IS_NULLABLE, COLUMN_DEFAULT, EXTRA) in ordinal order
     private static readonly (string Name, string Type, string Nullable, string? Default, string Extra)[] Expected =
     {
@@ -87,5 +91,21 @@ public class ClientDetailsSchemaTests
             WHERE LOWER(TRIM(EmailAddress)) = @e AND IsActive = 1", conn);
         cmd.Parameters.AddWithValue("@e", "dup@test.local");
         Assert.Equal(2L, Convert.ToInt64(await cmd.ExecuteScalarAsync()));
+    }
+
+    [Fact]
+    public async Task Portal_tables_exist_as_InnoDB_without_foreign_keys_to_ClientDetails()
+    {
+        await using var conn = await TestDatabase.OpenAsync();
+        await using var cmd = new MySqlCommand(@"
+            SELECT GROUP_CONCAT(CONCAT(TABLE_NAME, ':', ENGINE) ORDER BY TABLE_NAME)
+            FROM information_schema.TABLES
+            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('ClientOTP', 'ClientSession')", conn);
+        Assert.Equal("ClientOTP:InnoDB,ClientSession:InnoDB", (string?)await cmd.ExecuteScalarAsync());
+
+        await using var fk = new MySqlCommand(@"
+            SELECT COUNT(*) FROM information_schema.KEY_COLUMN_USAGE
+            WHERE TABLE_SCHEMA = DATABASE() AND REFERENCED_TABLE_NAME = 'ClientDetails'", conn);
+        Assert.Equal(0L, Convert.ToInt64(await fk.ExecuteScalarAsync()));
     }
 }

@@ -19,3 +19,6 @@ coverage/
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# local dev emails (contain OTPs)
+dev-mail/
