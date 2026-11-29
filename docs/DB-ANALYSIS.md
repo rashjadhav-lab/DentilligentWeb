@@ -47,3 +47,23 @@ SHOW CREATE TABLE OtpDetail;
 SELECT * FROM LoginTypes;
 SELECT ClientID, Name, LoginTypesID, IsContinue FROM ClientDetails WHERE IsAdmin = 1;
 ```
+
+## Phone data (active clients, 2026-11-29)
+
+| Metric | Count |
+|---|---|
+| Active clients | 1,677 |
+| Valid 10-digit mobile (starts 6-9) | ~1,534 (1,562 ten-digit minus 28 landline-style) |
+| Stored with 91 prefix | 6 (handled by last-10-digit match) |
+| No phone / zero | 44 |
+| Junk or landline (`1`, `123`, `1234`, 8-digit, 11-digit) | ~109 |
+| **Can log in by SMS OTP** | **~1,540 (92%)** |
+| **Cannot until number fixed** | **~135 (8%)** |
+
+Shared mobiles: largest groups are 16 accounts (9418…309) and 12 accounts (9664…697), likely clinic chains or one coordinator. Account picker shows Name, City and ClientID; must handle 16+ entries cleanly (scrollable list with search).
+
+Rules derived:
+- Input must be a valid Indian mobile: 10 digits starting 6-9 (optional +91/91/0 prefix stripped). Rejects `1`, `123`, landlines before any lookup.
+- Junk stored numbers can never match valid input, so those accounts are effectively excluded with no extra code.
+- Fix list for staff (run read-only, correct in the existing admin system):
+  `SELECT ClientID, Name, Phone, OtherPhone FROM ClientDetails WHERE Phone IS NULL OR RIGHT(Phone,10) NOT REGEXP '^[6-9][0-9]{9}$';`
