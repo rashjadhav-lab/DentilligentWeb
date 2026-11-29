@@ -1,0 +1,21 @@
+# secrets
+.env
+*.env
+!.env.example
+appsettings.*.local.json
+# .NET
+bin/
+obj/
+TestResults/
+*.user
+.vs/
+# Angular / Node
+node_modules/
+dist/
+.angular/
+coverage/
+# OS / IDE
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json

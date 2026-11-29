@@ -1,0 +1,12 @@
+# Local development database only. Replica schema + synthetic seed data.
+services:
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_DATABASE: clientportal_dev
+      MYSQL_USER: portal
+      MYSQL_PASSWORD: portal_dev_only
+      MYSQL_ROOT_PASSWORD: root_dev_only
+    ports: ["3306:3306"]
+    volumes:
+      - ./db/replica:/docker-entrypoint-initdb.d:ro
