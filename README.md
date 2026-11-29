@@ -3,7 +3,7 @@
 Client login portal: Angular frontend, ASP.NET Core (.NET 10) API, existing MySQL database.
 Email OTP login, JWT in HttpOnly cookies, client and admin areas.
 
-Status: **M1 complete** (architecture, repo skeleton, database replica, schema guard tests).
+Status: **M2 complete** (API skeleton, MySQL connection, read-only ClientDetails mapping, health checks, logging, error handling).
 See `docs/M0-ASSESSMENT.md` and `docs/DECISIONS.md`.
 
 ## Layout
@@ -27,3 +27,12 @@ cp .env.example .env        # fill in values, never commit .env
 - `ClientDetails` is never altered. `ClientDetailsSchemaTests` fails if its structure changes.
 - Tests only ever use the local replica database.
 - No secrets in Git. Configuration comes from environment variables.
+
+## Running the API locally
+```bash
+docker compose -f docker-compose.dev.yml up -d mysql
+export MYSQL_HOST=127.0.0.1 MYSQL_DATABASE=clientportal_dev MYSQL_USER=portal MYSQL_PASSWORD=portal_dev_only
+dotnet run --project Backend/ClientPortal.Api --no-launch-profile --urls http://127.0.0.1:5080
+curl http://127.0.0.1:5080/health/ready    # "Healthy" when MySQL is reachable
+```
+Health endpoints: `/health/live` (process up), `/health/ready` (database reachable).

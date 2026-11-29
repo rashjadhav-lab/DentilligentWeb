@@ -1,23 +1,85 @@
-var builder = WebApplication.CreateBuilder(args);
+using ClientPortal.Api.Configuration;
+using ClientPortal.Api.Data;
+using ClientPortal.Api.Health;
+using ClientPortal.Api.Middleware;
+using ClientPortal.Api.Services;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.EntityFrameworkCore;
+using Serilog;
+using Serilog.Formatting.Compact;
 
-// Add services to the container.
+DotEnv.LoadIfPresent(Path.Combine(Directory.GetCurrentDirectory(), ".env"));
 
-builder.Services.AddControllers();
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
-builder.Services.AddOpenApi();
+Log.Logger = new LoggerConfiguration().WriteTo.Console(new RenderedCompactJsonFormatter()).CreateBootstrapLogger();
 
-var app = builder.Build();
-
-// Configure the HTTP request pipeline.
-if (app.Environment.IsDevelopment())
+try
 {
-    app.MapOpenApi();
+    var builder = WebApplication.CreateBuilder(args);
+    builder.WebHost.ConfigureKestrel(o => o.AddServerHeader = false);
+
+    builder.Host.UseSerilog((ctx, services, cfg) => cfg
+        .ReadFrom.Configuration(ctx.Configuration)
+        .MinimumLevel.Override("Microsoft.AspNetCore", Serilog.Events.LogEventLevel.Warning)
+        .MinimumLevel.Override("Microsoft.EntityFrameworkCore", Serilog.Events.LogEventLevel.Warning)
+        .Enrich.FromLogContext()
+        .WriteTo.Console(new RenderedCompactJsonFormatter()));
+
+    // ---- Database ----
+    var dbOptions = DatabaseOptions.FromConfiguration(builder.Configuration);
+    builder.Services.AddDbContext<ApplicationDbContext>(o => o
+        .UseMySQL(dbOptions.BuildConnectionString())
+        .UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking));
+
+    // ---- Application services ----
+    builder.Services.AddScoped<IClientService, ClientService>();
+
+    // ---- Web ----
+    builder.Services.AddControllers();
+    builder.Services.AddProblemDetails();
+    builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+    builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database", tags: ["ready"]);
+
+    var corsOrigins = (builder.Configuration["CORS_ALLOWED_ORIGINS"] ?? "")
+        .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+    builder.Services.AddCors(o => o.AddDefaultPolicy(p =>
+    {
+        if (corsOrigins.Length > 0)
+            p.WithOrigins(corsOrigins).AllowAnyHeader().WithMethods("GET", "POST", "PUT").AllowCredentials();
+    }));
+
+    // Behind Nginx on the Hostinger VPS.
+    builder.Services.Configure<ForwardedHeadersOptions>(o =>
+    {
+        o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+        o.KnownIPNetworks.Clear();
+        o.KnownProxies.Clear();
+        o.KnownProxies.Add(System.Net.IPAddress.Loopback);
+    });
+
+    var app = builder.Build();
+
+    app.UseForwardedHeaders();
+    app.UseExceptionHandler();
+    app.UseMiddleware<SecurityHeadersMiddleware>();
+    if (!app.Environment.IsDevelopment()) app.UseHsts();
+    app.UseSerilogRequestLogging();
+    app.UseCors();
+
+    app.MapControllers();
+    app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
+    app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = c => c.Tags.Contains("ready") });
+
+    app.Run();
+}
+catch (Exception ex) when (ex is not HostAbortedException)
+{
+    Log.Fatal(ex, "Client portal API failed to start");
+    throw;
+}
+finally
+{
+    Log.CloseAndFlush();
 }
 
-app.UseHttpsRedirection();
-
-app.UseAuthorization();
-
-app.MapControllers();
-
-app.Run();
+public partial class Program;
