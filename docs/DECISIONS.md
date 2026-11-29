@@ -16,3 +16,4 @@
 | 2026-11-29 | Phone match normalisation: digits only, last 10 digits compared (handles stored `91XXXXXXXXXX` vs `XXXXXXXXXX`). Multiple active matches → account picker after OTP. | Default, pending phone data check |
 | 2026-11-29 | **IsActive check removed.** Login requires only a matching mobile number (last 10 digits of `Phone`) + correct OTP. Inactive clients (239 in production) can log in. Supersedes the IsActive rows above. | Owner |
 | 2026-11-29 | **Admin activate/deactivate dropped** from M8. `PUT /api/admin/clients/{id}/status` and `AdminAuditLog` removed from scope. Portal is now **strictly read-only on ClientDetails**. | Owner |
+| 2026-11-29 | SMS: build a provider-agnostic `ISmsSender`. Dev/test uses a free local sink (no real SMS). Production provider chosen before go-live (M10); no fully free option exists at production volume in India. Firebase free tier (10 SMS/day) too small. | Owner asked for free |
