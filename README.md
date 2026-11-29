@@ -3,7 +3,7 @@
 Client login portal: Angular frontend, ASP.NET Core (.NET 10) API, existing MySQL database.
 Email OTP login, JWT in HttpOnly cookies, client and admin areas.
 
-Status: **M5 complete** (JWT session in HttpOnly cookie, CSRF, logout, /me, client and admin authorization). Angular UI starts in M6.
+Status: **M6 complete** (Angular login, code entry and account picker pages). Dashboard and profile come in M7.
 See `docs/M0-ASSESSMENT.md` and `docs/DECISIONS.md`.
 
 ## Layout
@@ -79,3 +79,21 @@ Set `DATA_PROTECTION_KEYS_DIR` in production so signing keys survive restarts.
 | `POST /api/auth/logout` | logged in |
 | `GET /api/client/profile` | logged in (own record only) |
 | `GET /api/admin/clients/{id}` | admin only |
+
+## Frontend (Angular 22)
+```bash
+cd Frontend
+npm ci
+npm start            # http://localhost:4200, proxies /api to the API on :5080
+npm run test:ci      # unit tests (Vitest)
+```
+Pages: `/login`, `/login/verify`, `/login/select-account`, `/dashboard` (placeholder until M7).
+The session lives only in the HttpOnly cookie; nothing is stored in localStorage. A login in progress keeps only
+its request ID and a masked email in sessionStorage.
+
+### End-to-end tests (real browser)
+Start the API with `ASPNETCORE_ENVIRONMENT=Development EMAIL_PROVIDER=file EMAIL_FILE_DIR=/tmp/mail` on :5080 and
+`npm start` in `Frontend`, then:
+```bash
+MAIL_DIR=/tmp/mail npm run e2e
+```
