@@ -3,7 +3,7 @@
 Client login portal: Angular frontend, ASP.NET Core (.NET 10) API, existing MySQL database.
 Email OTP login, JWT in HttpOnly cookies, client and admin areas.
 
-Status: **M4 complete** (login APIs: send, resend, verify, account picker, rate limits). Session cookie + JWT come in M5.
+Status: **M5 complete** (JWT session in HttpOnly cookie, CSRF, logout, /me, client and admin authorization). Angular UI starts in M6.
 See `docs/M0-ASSESSMENT.md` and `docs/DECISIONS.md`.
 
 ## Layout
@@ -62,3 +62,20 @@ OTP codes and full email addresses are never written to logs.
 Errors are ProblemDetails with a `code`: `OTP_INVALID`, `OTP_EXPIRED`, `OTP_LOCKED`, `OTP_THROTTLED`, `RATE_LIMITED`, `SELECTION_INVALID`.
 Per-IP limits: `RATE_LIMIT_OTP_ISSUE_PER_HOUR` (20), `RATE_LIMIT_OTP_VERIFY_PER_15MIN` (30).
 Set `DATA_PROTECTION_KEYS_DIR` in production so signing keys survive restarts.
+
+## Sessions and security (M5)
+- After a correct code, the API sets an **HttpOnly, SameSite=Strict** cookie (`__Host-cp_session` over HTTPS) holding a signed JWT
+  (`sub` = ClientID, `role` = Admin/Client, `jti` = session ID). The token is never in a response body or readable by JavaScript.
+- Every request re-checks the `ClientSession` row and reloads the client, so logout and role changes apply immediately.
+- Token lifetime 30 min, renewed while active; hard limit 8 h (`JWT_LIFETIME_MINUTES`, `SESSION_ABSOLUTE_HOURS`).
+- CSRF: call `GET /api/auth/csrf` first; send the `XSRF-TOKEN` cookie value in `X-XSRF-TOKEN` on every POST/PUT (Angular does this).
+- Every endpoint requires login unless explicitly anonymous. Admin endpoints require `IsAdmin = 1`.
+- No endpoint accepts a ClientID for the caller's own data; it always comes from the token.
+
+| Endpoint | Access |
+|---|---|
+| `GET /api/auth/csrf` | anyone |
+| `GET /api/auth/me` | logged in |
+| `POST /api/auth/logout` | logged in |
+| `GET /api/client/profile` | logged in (own record only) |
+| `GET /api/admin/clients/{id}` | admin only |

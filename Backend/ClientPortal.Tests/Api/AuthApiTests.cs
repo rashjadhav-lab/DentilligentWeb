@@ -7,19 +7,25 @@ using ClientPortal.Tests.Infrastructure;
 namespace ClientPortal.Tests.Api;
 
 /// <summary>End-to-end tests of the login API against the real app and the local replica database.</summary>
+[Collection(ApiCollection.Name)]
 public partial class AuthApiTests : IDisposable
 {
     private readonly ApiFactory _app = new();
-    private readonly HttpClient _http;
+    private readonly PortalClient _http;
 
-    public AuthApiTests() => _http = _app.CreateClient();
+    public AuthApiTests()
+    {
+        _http = new PortalClient(_app);
+        _http.InitAsync().GetAwaiter().GetResult();
+    }
+
     public void Dispose() => _app.Dispose();
 
     // ---------- helpers ----------
 
-    private async Task<(HttpStatusCode Status, JsonElement Body)> Post(string path, object body, HttpClient? http = null)
+    private async Task<(HttpStatusCode Status, JsonElement Body)> Post(string path, object body)
     {
-        var res = await (http ?? _http).PostAsJsonAsync(path, body);
+        var res = await _http.PostAsync(path, body);
         var text = await res.Content.ReadAsStringAsync();
         return (res.StatusCode, text.Length > 0 ? JsonDocument.Parse(text).RootElement.Clone() : default);
     }
@@ -205,7 +211,7 @@ public partial class AuthApiTests : IDisposable
     {
         var (id, _) = await StartLogin("active@test.local", "active@test.local");
         _app.Clock.Advance(TimeSpan.FromSeconds(30));
-        var res = await _http.PostAsJsonAsync("/api/auth/resend-otp", new { otpRequestId = id });
+        var res = await _http.PostAsync("/api/auth/resend-otp", new { otpRequestId = id });
         var body = JsonDocument.Parse(await res.Content.ReadAsStringAsync()).RootElement;
 
         Assert.Equal(HttpStatusCode.TooManyRequests, res.StatusCode);
@@ -254,7 +260,7 @@ public partial class AuthApiTests : IDisposable
 
         Assert.Equal("OTP_INVALID", Code((await Verify(fakeId, "123456")).Item2));
 
-        var resend = await _http.PostAsJsonAsync("/api/auth/resend-otp", new { otpRequestId = fakeId });
+        var resend = await _http.PostAsync("/api/auth/resend-otp", new { otpRequestId = fakeId });
         Assert.Equal(HttpStatusCode.TooManyRequests, resend.StatusCode);
 
         JsonElement last = default;
@@ -333,18 +339,20 @@ public partial class AuthApiTests : IDisposable
     }
 }
 
+[Collection(ApiCollection.Name)]
 public class AuthRateLimitTests
 {
     [Fact]
     public async Task Per_IP_limit_on_code_requests_returns_429()
     {
         using var app = new ApiFactory(new() { ["RATE_LIMIT_OTP_ISSUE_PER_HOUR"] = "3" });
-        var http = app.CreateClient();
+        var http = new PortalClient(app);
+        await http.InitAsync();
         for (var i = 0; i < 3; i++)
             Assert.Equal(HttpStatusCode.OK,
-                (await http.PostAsJsonAsync("/api/auth/send-otp", new { emailAddress = $"ip{i}@test.local" })).StatusCode);
+                (await http.PostAsync("/api/auth/send-otp", new { emailAddress = $"ip{i}@test.local" })).StatusCode);
 
-        var res = await http.PostAsJsonAsync("/api/auth/send-otp", new { emailAddress = "ip9@test.local" });
+        var res = await http.PostAsync("/api/auth/send-otp", new { emailAddress = "ip9@test.local" });
         var body = JsonDocument.Parse(await res.Content.ReadAsStringAsync()).RootElement;
         Assert.Equal(HttpStatusCode.TooManyRequests, res.StatusCode);
         Assert.Equal("RATE_LIMITED", body.GetProperty("code").GetString());
@@ -354,11 +362,12 @@ public class AuthRateLimitTests
     public async Task Per_IP_limit_on_verification_returns_429()
     {
         using var app = new ApiFactory(new() { ["RATE_LIMIT_OTP_VERIFY_PER_15MIN"] = "2" });
-        var http = app.CreateClient();
+        var http = new PortalClient(app);
+        await http.InitAsync();
         var body = new { otpRequestId = new string('b', 32), otp = "123456" };
-        await http.PostAsJsonAsync("/api/auth/verify-otp", body);
-        await http.PostAsJsonAsync("/api/auth/verify-otp", body);
+        await http.PostAsync("/api/auth/verify-otp", body);
+        await http.PostAsync("/api/auth/verify-otp", body);
 
-        Assert.Equal(HttpStatusCode.TooManyRequests, (await http.PostAsJsonAsync("/api/auth/verify-otp", body)).StatusCode);
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await http.PostAsync("/api/auth/verify-otp", body)).StatusCode);
     }
 }

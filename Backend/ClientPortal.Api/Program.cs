@@ -78,6 +78,7 @@ try
     builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
     builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database", tags: ["ready"]);
     builder.Services.AddPortalRateLimiting(builder.Configuration);
+    builder.Services.AddPortalAuth(JwtOptions.FromConfiguration(builder.Configuration, builder.Environment));
 
     var corsOrigins = (builder.Configuration["CORS_ALLOWED_ORIGINS"] ?? "")
         .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
@@ -103,12 +104,16 @@ try
     app.UseMiddleware<SecurityHeadersMiddleware>();
     if (!app.Environment.IsDevelopment()) app.UseHsts();
     app.UseSerilogRequestLogging();
+    app.UseRouting();
     app.UseCors();
+    app.UseAuthentication();
+    app.UseMiddleware<CsrfValidationMiddleware>();
+    app.UseAuthorization();
     app.UseRateLimiter();
 
     app.MapControllers();
-    app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
-    app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = c => c.Tags.Contains("ready") });
+    app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false }).AllowAnonymous();
+    app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = c => c.Tags.Contains("ready") }).AllowAnonymous();
 
     app.Run();
 }

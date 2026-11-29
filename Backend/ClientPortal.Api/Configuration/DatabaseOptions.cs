@@ -53,5 +53,7 @@ public sealed class DatabaseOptions
         MaximumPoolSize = 50,
         SslMode = MySqlSslMode.Preferred,
         CharacterSet = "utf8mb4",
+        // Treat CHAR(36) (ClientSession.SessionId) as text, not as a GUID.
+        OldGuids = true,
     }.ConnectionString;
 }

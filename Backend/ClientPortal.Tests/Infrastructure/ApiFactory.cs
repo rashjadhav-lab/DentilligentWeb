@@ -21,6 +21,8 @@ public class ApiFactory : WebApplicationFactory<Program>
     private static int _instance;
     private readonly Dictionary<string, string?> _settings;
 
+    public const string TestJwtSecret = "test-jwt-secret-for-automated-tests-only-0123456789";
+
     public FakeTimeProvider Clock { get; }
 
     static ApiFactory()
@@ -33,6 +35,7 @@ public class ApiFactory : WebApplicationFactory<Program>
         Environment.SetEnvironmentVariable("MYSQL_PASSWORD", cs.Password);
         Environment.SetEnvironmentVariable("OTP_PEPPER", new string('t', 48));
         Environment.SetEnvironmentVariable("EMAIL_PROVIDER", "Memory");
+        Environment.SetEnvironmentVariable("JWT_SECRET", TestJwtSecret);
     }
 
     public ApiFactory() : this(new Dictionary<string, string?>()) { }

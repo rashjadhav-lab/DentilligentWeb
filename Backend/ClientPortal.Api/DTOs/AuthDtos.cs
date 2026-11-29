@@ -50,4 +50,7 @@ public sealed record VerifyOtpResponse(
     ClientSummaryDto? Client,
     bool RequiresAccountSelection = false,
     IReadOnlyList<AccountChoiceDto>? Accounts = null,
-    string? SelectionToken = null);
+    string? SelectionToken = null,
+    DateTime? ExpiresAt = null);
+
+public sealed record MeResponse(int ClientID, string? Name, string EmailAddress, bool IsAdmin, DateTimeOffset? ExpiresAt);

@@ -49,7 +49,9 @@ public sealed class OtpCleanupService(IServiceScopeFactory scopes, ILogger<OtpCl
             {
                 using var scope = scopes.CreateScope();
                 var deleted = await scope.ServiceProvider.GetRequiredService<IOtpService>().PurgeExpiredAsync(stoppingToken);
-                if (deleted > 0) logger.LogInformation("Purged {Count} expired OTP rows", deleted);
+                var sessions = await scope.ServiceProvider.GetRequiredService<ISessionService>().PurgeExpiredAsync(stoppingToken);
+                if (deleted + sessions > 0)
+                    logger.LogInformation("Purged {Otps} expired OTP rows and {Sessions} old sessions", deleted, sessions);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
             catch (Exception ex) { logger.LogWarning(ex, "OTP cleanup failed"); }

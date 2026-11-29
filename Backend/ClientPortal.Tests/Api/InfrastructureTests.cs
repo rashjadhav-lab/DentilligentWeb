@@ -9,6 +9,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace ClientPortal.Tests.Api;
 
+[Collection(ApiCollection.Name)]
 public class InfrastructureTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
     [Fact]
@@ -36,10 +37,11 @@ public class InfrastructureTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
-    public async Task Unknown_route_returns_404()
+    public async Task Unknown_route_requires_login_and_reveals_nothing()
     {
+        // Secure-by-default fallback policy: anonymous callers cannot probe which routes exist.
         var res = await factory.CreateClient().GetAsync("/api/does-not-exist");
-        Assert.Equal(HttpStatusCode.NotFound, res.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, res.StatusCode);
     }
 
     [Fact]
