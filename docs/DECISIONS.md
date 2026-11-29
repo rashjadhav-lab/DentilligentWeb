@@ -9,4 +9,4 @@
 | 2026-11-29 | Hosting: **Hostinger VPS** (KVM, Ubuntu) with Docker + Nginx. Hostinger shared/web hosting cannot run ASP.NET Core. | Owner chose Hostinger |
 | 2026-11-29 | SMTP: **Brevo** transactional relay (free 300 emails/day, SPF/DKIM setup). Swappable via env vars. | Recommended, pending owner OK |
 | 2026-11-29 | Admin activate/deactivate writes `ClientDetails.IsActive` (feature in brief), every change audit-logged. | Assumed from brief, pending owner OK |
-| 2026-11-29 | New tables get FK to ClientDetails with `ON DELETE CASCADE`. | Default, pending owner OK |
+| 2026-11-29 | Production ClientDetails is **MyISAM, utf8mb3_general_ci, ~1,916 rows**. MyISAM cannot take foreign keys or transactions, so new InnoDB tables reference ClientID **without FK**; integrity enforced in code. Email match is already case-insensitive via collation; TRIM still applied. Table scan on 1.9k rows is negligible, no index needed. | Live DB check |

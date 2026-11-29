@@ -67,6 +67,17 @@ public class ClientDetailsSchemaTests
     }
 
     [Fact]
+    public async Task ClientDetails_engine_and_collation_match_production()
+    {
+        // Production: MyISAM, utf8mb3_general_ci (confirmed 2026-11-29).
+        await using var conn = await TestDatabase.OpenAsync();
+        await using var cmd = new MySqlCommand(@"
+            SELECT CONCAT(ENGINE, '|', TABLE_COLLATION) FROM information_schema.TABLES
+            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'ClientDetails'", conn);
+        Assert.Equal("MyISAM|utf8mb3_general_ci", (string?)await cmd.ExecuteScalarAsync());
+    }
+
+    [Fact]
     public async Task Replica_seed_contains_duplicate_email_cases()
     {
         // Duplicate detection must use trimmed, case-insensitive comparison.
