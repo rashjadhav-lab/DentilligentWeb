@@ -10,3 +10,7 @@
 | 2026-11-29 | SMTP: **Brevo** transactional relay (free 300 emails/day, SPF/DKIM setup). Swappable via env vars. | Recommended, pending owner OK |
 | 2026-11-29 | Admin activate/deactivate writes `ClientDetails.IsActive` (feature in brief), every change audit-logged. | Assumed from brief, pending owner OK |
 | 2026-11-29 | Production ClientDetails is **MyISAM, utf8mb3_general_ci, ~1,916 rows**. MyISAM cannot take foreign keys or transactions, so new InnoDB tables reference ClientID **without FK**; integrity enforced in code. Email match is already case-insensitive via collation; TRIM still applied. Table scan on 1.9k rows is negligible, no index needed. | Live DB check |
+| 2026-11-29 | **Login by mobile number, not email.** Client enters `ClientDetails.Phone`; OTP sent to that number. EmailAddress not used for login. | Owner |
+| 2026-11-29 | OTP table named **`ClientOTP`** (new). Existing `OtpDetail` and `whatsapp_log` are never read or written. | Owner |
+| 2026-11-29 | No extra checks on IsAdmin count or IsContinue. Login requires only: phone match + IsActive = 1. | Owner |
+| 2026-11-29 | Phone match normalisation: digits only, last 10 digits compared (handles stored `91XXXXXXXXXX` vs `XXXXXXXXXX`). Multiple active matches → account picker after OTP. | Default, pending phone data check |
