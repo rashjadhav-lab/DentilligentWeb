@@ -29,10 +29,22 @@ export const routes: Routes = [
       import('./features/auth/account-select/account-select.component').then((m) => m.AccountSelectComponent),
   },
   {
-    path: 'dashboard',
+    // Signed-in area: shared top bar and navigation.
+    path: '',
     canActivate: [authGuard],
-    title: 'Dashboard · Dentilligent',
-    loadComponent: () => import('./features/dashboard/dashboard.component').then((m) => m.DashboardComponent),
+    loadComponent: () => import('./shared/shell/shell.component').then((m) => m.ShellComponent),
+    children: [
+      {
+        path: 'dashboard',
+        title: 'Dashboard · Dentilligent',
+        loadComponent: () => import('./features/dashboard/dashboard.component').then((m) => m.DashboardComponent),
+      },
+      {
+        path: 'profile',
+        title: 'My profile · Dentilligent',
+        loadComponent: () => import('./features/profile/profile.component').then((m) => m.ProfileComponent),
+      },
+    ],
   },
   {
     path: '**',

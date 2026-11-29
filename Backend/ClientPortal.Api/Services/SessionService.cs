@@ -40,6 +40,9 @@ public interface ISessionService
 
     Task RevokeAsync(string sessionId, CancellationToken ct = default);
 
+    /// <summary>Start time of the client's previous session (before the given one), if any.</summary>
+    Task<DateTime?> GetPreviousSignInAsync(int clientId, string currentSessionId, CancellationToken ct = default);
+
     Task<int> PurgeExpiredAsync(CancellationToken ct = default);
 }
 
@@ -99,9 +102,17 @@ public sealed class SessionService(ApplicationDbContext db, JwtOptions options, 
             .ExecuteUpdateAsync(s => s.SetProperty(x => x.RevokedAt, now), ct);
     }
 
+    public async Task<DateTime?> GetPreviousSignInAsync(int clientId, string currentSessionId, CancellationToken ct = default) =>
+        await db.ClientSessions.AsNoTracking()
+            .Where(s => s.ClientID == clientId && s.SessionId != currentSessionId)
+            .OrderByDescending(s => s.CreatedAt)
+            .Select(s => (DateTime?)s.CreatedAt)
+            .FirstOrDefaultAsync(ct);
+
     public Task<int> PurgeExpiredAsync(CancellationToken ct = default)
     {
-        var cutoff = Now().AddDays(-7);
+        // Keep 30 days so "last sign-in" stays meaningful.
+        var cutoff = Now().AddDays(-30);
         return db.ClientSessions.Where(s => s.ExpiresAt < cutoff).ExecuteDeleteAsync(ct);
     }
 

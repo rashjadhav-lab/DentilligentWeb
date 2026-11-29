@@ -14,6 +14,13 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     /// <summary>Portal-owned. Created by migrations.</summary>
     public DbSet<ClientSession> ClientSessions => Set<ClientSession>();
 
+    /// <summary>All portal timestamps are stored and returned as UTC (the server time zone is SYSTEM).</summary>
+    protected override void ConfigureConventions(ModelConfigurationBuilder builder)
+    {
+        builder.Properties<DateTime>().HaveConversion<UtcDateTimeConverter>();
+        builder.Properties<DateTime?>().HaveConversion<NullableUtcDateTimeConverter>();
+    }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<Client>(e =>
@@ -92,3 +99,11 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
             throw new InvalidOperationException("ClientDetails is read-only for the client portal.");
     }
 }
+
+public sealed class UtcDateTimeConverter() : Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<DateTime, DateTime>(
+    v => v.Kind == DateTimeKind.Utc ? v : v.ToUniversalTime(),
+    v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+
+public sealed class NullableUtcDateTimeConverter() : Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<DateTime?, DateTime?>(
+    v => v == null ? v : (v.Value.Kind == DateTimeKind.Utc ? v : v.Value.ToUniversalTime()),
+    v => v == null ? v : DateTime.SpecifyKind(v.Value, DateTimeKind.Utc));

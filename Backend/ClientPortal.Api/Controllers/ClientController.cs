@@ -14,7 +14,7 @@ namespace ClientPortal.Api.Controllers;
 [Authorize]
 [Route("api/client")]
 [Produces("application/json")]
-public sealed class ClientController(IClientService clients) : ControllerBase
+public sealed class ClientController(IClientService clients, ISessionService sessions) : ControllerBase
 {
     [HttpGet("profile")]
     public async Task<IActionResult> Profile(CancellationToken ct)
@@ -23,7 +23,23 @@ public sealed class ClientController(IClientService clients) : ControllerBase
         return client is null ? NotFound() : Ok(ToProfile(client));
     }
 
+    [HttpGet("dashboard")]
+    public async Task<IActionResult> Dashboard(CancellationToken ct)
+    {
+        var clientId = User.GetClientId();
+        var sessionId = User.GetSessionId();
+        var client = await clients.GetByIdAsync(clientId, ct);
+        var session = await sessions.GetActiveAsync(sessionId, clientId, ct);
+        if (client is null || session is null) return NotFound();
+
+        return Ok(new ClientDashboardDto(
+            ToProfile(client),
+            await sessions.GetPreviousSignInAsync(clientId, sessionId, ct),
+            session.CreatedAt,
+            session.ExpiresAt));
+    }
+
     public static ClientProfileDto ToProfile(Client c) => new(
-        c.ClientID, c.Name, c.EmailAddress.Trim(), c.Phone, c.OtherPhone, c.Address, c.Area, c.City,
-        c.StateCode, c.ScannerID, c.IsActive, c.IsAdmin);
+        c.ClientID, c.Name?.Trim(), c.EmailAddress.Trim(), c.Phone, c.OtherPhone?.Trim(), c.Address?.Trim(),
+        c.Area?.Trim(), c.City?.Trim(), c.StateCode?.Trim(), c.ScannerID, c.IsActive, c.IsAdmin);
 }

@@ -15,7 +15,7 @@ import { ToastService } from '../../core/services/toast.service';
     </div>
   `,
   styles: `
-    .toasts { position: fixed; top: 16px; right: 16px; left: 16px; display: flex; flex-direction: column;
+    .toasts { position: fixed; top: 76px; right: 16px; left: 16px; display: flex; flex-direction: column;
       align-items: flex-end; gap: 8px; z-index: 1000; pointer-events: none; }
     .toast { pointer-events: auto; display: flex; align-items: center; gap: 10px; max-width: 420px; width: 100%;
       padding: 12px 14px; border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-lg);
@@ -28,6 +28,8 @@ import { ToastService } from '../../core/services/toast.service';
     .toast--error .toast__icon { background: var(--danger); }
     .toast__text { flex: 1; color: var(--text); }
     .toast__close { border: 0; background: none; font-size: 20px; line-height: 1; color: var(--muted); cursor: pointer; padding: 0 4px; }
+    /* Phones: bottom of the screen, clear of the top bar and the thumb-reach menu. */
+    @media (max-width: 600px) { .toasts { top: auto; bottom: 16px; align-items: stretch; } .toast { max-width: none; } }
     @keyframes slide-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
   `,
 })

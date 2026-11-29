@@ -78,9 +78,22 @@ async function test(name, fn) {
     await page.screenshot({ path: path.join(SHOTS, 'otp-desktop.png') });
     await typeCode(page, code); // auto-submits on the sixth digit
     await page.waitForURL('**/dashboard');
-    await page.getByRole('heading', { name: 'Welcome, Active Client' }).waitFor();
-    await page.getByText('1001').first().waitFor();
+    await page.getByRole('heading', { name: 'Active Client' }).waitFor();
+    // Every field the brief asks for on the dashboard:
+    const text = await page.locator('main').innerText();
+    for (const t of ['1001', 'active@test.local', '98000 00001', '1 Test Road', 'Pune', '11', 'Active']) {
+      assert.ok(text.includes(t), `dashboard shows ${t}`);
+    }
     await page.screenshot({ path: path.join(SHOTS, 'dashboard-desktop.png') });
+
+    await page.getByRole('link', { name: 'My profile' }).click();
+    await page.waitForURL('**/profile');
+    await page.getByRole('heading', { name: 'My profile' }).waitFor();
+    await page.getByText('Scanner ID').waitFor();
+    assert.equal(await page.locator('main input, main textarea').count(), 0, 'profile is read-only');
+    await page.screenshot({ path: path.join(SHOTS, 'profile-desktop.png') });
+    await page.getByRole('link', { name: 'Dashboard' }).click();
+    await page.waitForURL('**/dashboard');
 
     const cookies = await page.context().cookies();
     const session = cookies.find((c) => c.name === 'cp_session');
@@ -90,9 +103,9 @@ async function test(name, fn) {
     assert.equal(await page.evaluate(() => JSON.stringify(localStorage)), '{}', 'nothing in localStorage');
 
     await page.reload();
-    await page.getByRole('heading', { name: 'Welcome, Active Client' }).waitFor();
+    await page.getByRole('heading', { name: 'Active Client' }).waitFor();
 
-    await page.getByRole('button', { name: 'Sign out' }).click();
+    await page.locator('.user__signout').click();
     await page.waitForURL('**/login');
     await page.goto(`${BASE}/dashboard`);
     await page.waitForURL('**/login?returnUrl=%2Fdashboard');
@@ -107,7 +120,7 @@ async function test(name, fn) {
     await page.screenshot({ path: path.join(SHOTS, 'otp-error-desktop.png') });
     await typeCode(page, code);
     await page.waitForURL('**/dashboard');
-    await page.getByText('Administrator').waitFor();
+    await page.locator('nav').getByRole('link', { name: 'Admin' }).waitFor(); // admin-only menu item
   });
 
   await test('shared email shows account picker and opens the chosen account', async () => {
@@ -141,6 +154,31 @@ async function test(name, fn) {
     await page.click('button[type=submit]');
     await page.waitForURL('**/login/verify');
     await page.screenshot({ path: path.join(SHOTS, 'otp-phone.png') });
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+  });
+
+  await test('phone layout: inactive client dashboard, menu navigation to profile', async () => {
+    const ctx = await browser.newContext({ ...devices['iPhone 13'] });
+    const page = await ctx.newPage();
+    const code = await (async () => {
+      await page.goto(`${BASE}/login`);
+      const since = Date.now() - 1000;
+      await page.fill('#email', 'oldadmin@test.local');
+      await page.click('button[type=submit]');
+      await page.waitForURL('**/login/verify');
+      return codeFor('oldadmin@test.local', since);
+    })();
+    await typeCode(page, code);
+    await page.waitForURL('**/dashboard');
+    await page.locator('.banner--warn').waitFor(); // inactive account warning
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+    await page.screenshot({ path: path.join(SHOTS, 'dashboard-phone.png'), fullPage: true });
+
+    await page.getByRole('button', { name: 'Menu' }).click();
+    await page.screenshot({ path: path.join(SHOTS, 'menu-phone.png') });
+    await page.locator('nav').getByRole('link', { name: 'My profile' }).click();
+    await page.waitForURL('**/profile');
+    await page.getByRole('heading', { name: 'My profile' }).waitFor();
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
   });
 

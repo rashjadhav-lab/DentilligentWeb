@@ -14,3 +14,10 @@ public sealed record ClientProfileDto(
     int? ScannerID,
     bool IsActive,
     bool IsAdmin);
+
+/// <summary>Dashboard summary for the logged-in client.</summary>
+public sealed record ClientDashboardDto(
+    ClientProfileDto Profile,
+    DateTime? LastSignInAt,
+    DateTime CurrentSessionStartedAt,
+    DateTime CurrentSessionEndsAt);

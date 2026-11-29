@@ -3,7 +3,7 @@
 Client login portal: Angular frontend, ASP.NET Core (.NET 10) API, existing MySQL database.
 Email OTP login, JWT in HttpOnly cookies, client and admin areas.
 
-Status: **M6 complete** (Angular login, code entry and account picker pages). Dashboard and profile come in M7.
+Status: **M7 complete** (client dashboard and profile). Admin area comes in M8.
 See `docs/M0-ASSESSMENT.md` and `docs/DECISIONS.md`.
 
 ## Layout
@@ -78,6 +78,7 @@ Set `DATA_PROTECTION_KEYS_DIR` in production so signing keys survive restarts.
 | `GET /api/auth/me` | logged in |
 | `POST /api/auth/logout` | logged in |
 | `GET /api/client/profile` | logged in (own record only) |
+| `GET /api/client/dashboard` | logged in (own record + last sign-in) |
 | `GET /api/admin/clients/{id}` | admin only |
 
 ## Frontend (Angular 22)
@@ -87,7 +88,7 @@ npm ci
 npm start            # http://localhost:4200, proxies /api to the API on :5080
 npm run test:ci      # unit tests (Vitest)
 ```
-Pages: `/login`, `/login/verify`, `/login/select-account`, `/dashboard` (placeholder until M7).
+Pages: `/login`, `/login/verify`, `/login/select-account`, `/dashboard`, `/profile`.
 The session lives only in the HttpOnly cookie; nothing is stored in localStorage. A login in progress keeps only
 its request ID and a masked email in sessionStorage.
 

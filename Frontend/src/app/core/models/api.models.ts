@@ -62,3 +62,10 @@ export interface ApiProblem {
   retryAfterSeconds?: number;
   errors?: Record<string, string[]>;
 }
+
+export interface ClientDashboard {
+  profile: ClientProfile;
+  lastSignInAt: string | null;
+  currentSessionStartedAt: string;
+  currentSessionEndsAt: string;
+}
